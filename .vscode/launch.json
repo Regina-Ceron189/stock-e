@@ -1,0 +1,28 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "type": "java",
+            "name": "AppLauncher",
+            "request": "launch",
+            "mainClass": "AppLauncher",
+            "projectName": ""
+        },
+        {
+            "type": "java",
+            "name": "Ejecutar Stock-E Desktop",
+            "request": "launch",
+            "mainClass": "AppLauncher",
+            "projectName": "frontend-desktop",
+            "cwd": "${workspaceFolder}"
+        },
+        {
+            "type": "java",
+            "name": "Ejecutar Stock-E Backend Consola",
+            "request": "launch",
+            "mainClass": "com.stocke.app.Main",
+            "projectName": "backend-core",
+            "cwd": "${workspaceFolder}"
+        }
+    ]
+}

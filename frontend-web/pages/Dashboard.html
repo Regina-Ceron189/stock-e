@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stock-E | Telemetría</title>
+    <style>
+        :root { --primary: #2c3e50; --accent: #0078D7; --bg: #f3f4f6; --text: #333; --card-bg: #ffffff; }
+        body { margin: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; display: flex; height: 100vh; background-color: var(--bg); color: var(--text); }
+        
+        .sidebar { width: 250px; background-color: var(--primary); color: white; display: flex; flex-direction: column; box-shadow: 2px 0 5px rgba(0,0,0,0.1); z-index: 10; }
+        .sidebar-header { padding: 25px 20px; border-bottom: 1px solid rgba(255,255,255,0.1); margin-bottom: 10px; }
+        .sidebar-header h2 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: 1px; }
+        .badge-readonly { font-size: 10px; background: rgba(255,255,255,0.2); padding: 4px 8px; border-radius: 4px; display: inline-block; margin-top: 8px; text-transform: uppercase; letter-spacing: 0.5px; }
+        
+        .menu-container { padding: 0 15px; flex-grow: 1; }
+        .menu-item { width: 100%; padding: 12px 15px; margin: 4px 0; background-color: transparent; color: #cbd5e1; text-decoration: none; border-radius: 6px; cursor: pointer; border: none; text-align: left; font-size: 14px; transition: all 0.2s; display: flex; align-items: center; gap: 10px; box-sizing: border-box; }
+        .menu-item:hover { background-color: rgba(255,255,255,0.05); color: white; }
+        .menu-item.active { background-color: var(--accent); color: white; font-weight: 500; }
+        
+        .btn-logout { margin: auto 15px 20px 15px; width: calc(100% - 30px); background-color: rgba(231, 76, 60, 0.1); color: #e74c3c; border: 1px solid rgba(231, 76, 60, 0.2); }
+        .btn-logout:hover { background-color: #e74c3c; color: white; }
+        
+        .main-content { flex-grow: 1; display: flex; flex-direction: column; overflow: hidden; }
+        .top-bar { background: var(--card-bg); padding: 15px 30px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 4px rgba(0,0,0,0.05); z-index: 5; }
+        .user-info { text-align: right; }
+        .user-info .name { font-weight: 600; font-size: 15px; }
+        .user-info .role { font-size: 12px; color: #64748b; }
+        
+        .content-area { padding: 30px; overflow-y: auto; flex-grow: 1; }
+        
+        .vista { display: none; animation: fadeIn 0.3s ease-in-out; }
+        .vista.activa { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .grid-espacios { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
+        .card { background: var(--card-bg); border-radius: 8px; padding: 20px; border: 1px solid #e2e8f0; border-left: 4px solid var(--accent); cursor: pointer; transition: all 0.2s; }
+        .card:hover { transform: translateY(-3px); box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1); border-left-color: #005A9E; }
+        .card h3 { margin: 0 0 8px 0; font-size: 17px; }
+        .card p { margin: 4px 0; font-size: 13px; color: #475569; }
+        
+        .panel-detalles { margin-top: 25px; background: var(--card-bg); border-radius: 8px; border: 1px solid #e2e8f0; overflow: hidden; }
+        .panel-header { padding: 20px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; }
+        .semaforo-box { display: flex; align-items: center; gap: 15px; padding: 15px 20px; background: white; border-bottom: 1px solid #e2e8f0; }
+        .luz { width: 18px; height: 18px; border-radius: 50%; }
+        
+        .tabla-lotes { width: 100%; border-collapse: collapse; }
+        .tabla-lotes th, .tabla-lotes td { padding: 15px 20px; text-align: left; border-bottom: 1px solid #f1f5f9; font-size: 14px; }
+        .tabla-lotes th { background-color: #f8fafc; font-weight: 600; color: #475569; }
+        .tag-ok { background: #dcfce7; color: #166534; padding: 2px 8px; border-radius: 12px; font-weight: 600; font-size: 12px; }
+        .tag-bad { background: #fee2e2; color: #991b1b; padding: 2px 8px; border-radius: 12px; font-weight: 600; font-size: 12px; }
+
+        .empty-state { text-align: center; padding: 50px; color: #64748b; background: var(--card-bg); border-radius: 8px; border: 1px dashed #cbd5e1; }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <h2>Stock-E</h2>
+            <span class="badge-readonly">Módulo de Lectura</span>
+        </div>
+        <div class="menu-container">
+            <button class="menu-item active" onclick="cambiarVista('vista-espacios', this)">🏫 Explorador de Espacios</button>
+            <button class="menu-item" onclick="cambiarVista('vista-metricas', this)">📊 Métricas Globales</button>       
+        </div>
+        <button class="menu-item btn-logout" onclick="cerrarSesion()">Cerrar Sesión</button>
+    </div>
+
+    <div class="main-content">
+        <div class="top-bar">
+            <h1 id="tituloVista" style="margin: 0; font-size: 20px; font-weight: 500;">Explorador de Espacios</h1>
+            <div class="user-info">
+                <div class="name" id="nombreUsuario">Cargando...</div>
+                <div class="role" id="rolUsuario">Cargando rol...</div>
+            </div>
+        </div>
+
+        <div class="content-area">
+            
+            <div id="vista-espacios" class="vista activa">
+                <div class="grid-espacios" id="contenedorEspacios">
+                    </div>
+
+                <div id="panelDetalles" class="panel-detalles" style="display: none;">
+                    <div class="panel-header">
+                        <div>
+                            <h2 id="detNombre" style="margin: 0; font-size: 18px;">Nombre</h2>
+                            <p id="detTipo" style="margin: 4px 0 0 0; font-size: 13px; color: #64748b;">Tipo: ---</p>
+                        </div>
+                        <button onclick="cerrarDetalles()" style="padding: 6px 12px; background: white; border: 1px solid #cbd5e1; border-radius: 4px; cursor: pointer;">Cerrar X</button>
+                    </div>
+                    
+                    <div class="semaforo-box">
+                        <div id="semaforoLuz" class="luz" style="background: gray;"></div>
+                        <div>
+                            <div style="font-weight: 600; font-size: 15px;">Índice de Eficiencia: <span id="detIndice">0.00</span></div>
+                            <div id="detMensajeSemaforo" style="font-size: 13px; color: #64748b; margin-top: 2px;">Cálculo basado en lotes funcionales vs cupo.</div>
+                        </div>
+                    </div>
+
+                    <table class="tabla-lotes">
+                        <thead>
+                            <tr>
+                                <th>Categoría del Lote</th>
+                                <th style="text-align: center;">Funcionales</th>
+                                <th style="text-align: center;">Dañados / Reparación</th>
+                                <th style="text-align: center;">Total Físico</th>
+                            </tr>
+                        </thead>
+                        <tbody id="detTablaLotes">
+                            </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="vista-metricas" class="vista">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 30px;">
+                    <div class="card" style="text-align: center; border-left-color: #3498db;">
+                        <h3 style="color: #64748b; font-size: 14px; margin-bottom: 10px;">Total de Espacios</h3>
+                        <p id="metTotalEspacios" style="font-size: 28px; font-weight: bold; margin: 0; color: #2c3e50;">0</p>
+                    </div>
+                    <div class="card" style="text-align: center; border-left-color: #9b59b6;">
+                        <h3 style="color: #64748b; font-size: 14px; margin-bottom: 10px;">Cupo Estudiantil Total</h3>
+                        <p id="metCupoTotal" style="font-size: 28px; font-weight: bold; margin: 0; color: #2c3e50;">0</p>
+                    </div>
+                    <div class="card" style="text-align: center; border-left-color: #2ecc71;">
+                        <h3 style="color: #64748b; font-size: 14px; margin-bottom: 10px;">Total Funcionales</h3>
+                        <p id="metFuncionales" style="font-size: 28px; font-weight: bold; margin: 0; color: #27ae60;">0</p>
+                    </div>
+                    <div class="card" style="text-align: center; border-left-color: #e74c3c;">
+                        <h3 style="color: #64748b; font-size: 14px; margin-bottom: 10px;">Total Dañados</h3>
+                        <p id="metDanados" style="font-size: 28px; font-weight: bold; margin: 0; color: #c0392b;">0</p>
+                    </div>
+                </div>
+
+                <div class="card" style="text-align: center; padding: 40px; border-left: none; border-top: 6px solid gray; box-shadow: 0 4px 15px rgba(0,0,0,0.05);" id="tarjetaIndiceGlobal">
+                    <h2 style="margin-top: 0; color: #2c3e50;">Índice Global de Eficiencia</h2>
+                    <div style="font-size: 60px; font-weight: bold; margin: 20px 0;" id="metIndiceGlobal">0.00</div>
+                    <p id="metMensajeGlobal" style="color: #64748b; font-size: 16px; margin-bottom: 0;">Calculando salud general del plantel...</p>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // --- SEGURIDAD ---
+        const datosSesion = sessionStorage.getItem("usuarioStockE");
+        if (!datosSesion) { window.location.href = "./login.html"; } 
+        else {
+            const usuario = JSON.parse(datosSesion);
+            document.getElementById("nombreUsuario").innerText = usuario.nombre;
+            document.getElementById("rolUsuario").innerText = usuario.idRol === 1 ? "Admin de Sistema" : "Admin Escolar";
+        }
+
+        function cerrarSesion() {
+            sessionStorage.removeItem("usuarioStockE");
+            window.location.href = "./login.html";
+        }
+
+        // --- SISTEMA DE NAVEGACIÓN ---
+        function cambiarVista(idVista, elementoBoton) {
+            document.querySelectorAll('.vista').forEach(v => v.classList.remove('activa'));
+            document.querySelectorAll('.menu-item').forEach(b => b.classList.remove('active'));
+            
+            document.getElementById(idVista).classList.add('activa');
+            elementoBoton.classList.add('active');
+            
+            document.getElementById("tituloVista").innerText = elementoBoton.innerText.replace(/[🏫📊👥]/g, '').trim();
+            if(idVista !== 'vista-espacios') cerrarDetalles();
+        }
+
+        // --- CONEXIÓN A BASE DE DATOS (API REST) ---
+        let datosEspacios = []; 
+
+        async function cargarDatos() {
+            try {
+                const respuesta = await fetch('http://localhost:8080/api/telemetria');
+                if (!respuesta.ok) throw new Error('Error al conectar con la API de Java');
+                
+                datosEspacios = await respuesta.json();
+                
+                // 1. Dibuja las tarjetas de los espacios
+                renderizarEspacios(); 
+                
+                // 2. Calcula la matemática global y dibuja el dashboard de métricas
+                calcularMetricasGlobales(); 
+                
+            } catch (error) {
+                console.error("Fallo de red:", error);
+                document.getElementById("contenedorEspacios").innerHTML = 
+                    `<div class="empty-state"><h3>Error de Conexión</h3><p>No se pudo cargar la telemetría: ${error.message}</p></div>`;
+            }
+        }
+
+        // --- RENDERIZADO ---
+        function renderizarEspacios() {
+            const contenedor = document.getElementById("contenedorEspacios");
+            contenedor.innerHTML = "";
+
+            if(datosEspacios.length === 0) {
+                contenedor.innerHTML = `<div class="empty-state"><h3>Sin Registros</h3><p>No hay espacios registrados en tu plantel.</p></div>`;
+                return;
+            }
+
+            datosEspacios.forEach(espacio => {
+                let totalFisico = 0;
+                espacio.lotes.forEach(l => totalFisico += (l.funcionales + l.danados));
+
+                const card = document.createElement("div");
+                card.className = "card";
+                card.onclick = () => abrirDetalles(espacio);
+                card.innerHTML = `
+                    <h3>${espacio.nombre}</h3>
+                    <p><strong>Tipo:</strong> ${espacio.tipo}</p>
+                    <p><strong>Cupo:</strong> ${espacio.cupo} alumnos</p>
+                    <p><strong>Volumen Total:</strong> ${totalFisico} unidades</p>
+                `;
+                contenedor.appendChild(card);
+            });
+        }
+
+        function abrirDetalles(espacio) {
+            document.getElementById("panelDetalles").style.display = "block";
+            document.getElementById("detNombre").innerText = espacio.nombre;
+            document.getElementById("detTipo").innerText = `Tipo de espacio: ${espacio.tipo} | Cupo: ${espacio.cupo} alumnos`;
+
+            let totalFuncionales = 0;
+            espacio.lotes.forEach(l => totalFuncionales += l.funcionales);
+            
+            const indice = espacio.cupo > 0 ? (totalFuncionales / espacio.cupo).toFixed(2) : 0;
+            
+            document.getElementById("detIndice").innerText = indice;
+            const luz = document.getElementById("semaforoLuz");
+            const msj = document.getElementById("detMensajeSemaforo");
+
+            if (indice >= 1.0) {
+                luz.style.background = "#10b981"; 
+                luz.style.boxShadow = "0 0 10px #10b981";
+                msj.innerText = "Óptimo: El volumen de recursos funcionales cubre el cupo.";
+            } else if (indice >= 0.6) {
+                luz.style.background = "#f59e0b"; 
+                luz.style.boxShadow = "0 0 10px #f59e0b";
+                msj.innerText = "Preventivo: Capacidad funcional reducida, pero operativa.";
+            } else {
+                luz.style.background = "#ef4444"; 
+                luz.style.boxShadow = "0 0 10px #ef4444";
+                msj.innerText = "Crítico: Déficit severo de recursos para operar al cupo actual.";
+            }
+
+            const tbody = document.getElementById("detTablaLotes");
+            tbody.innerHTML = "";
+            espacio.lotes.forEach(lote => {
+                const totalLote = lote.funcionales + lote.danados;
+                tbody.innerHTML += `
+                    <tr>
+                        <td style="font-weight: 500;">${lote.categoria}</td>
+                        <td style="text-align: center;"><span class="tag-ok">${lote.funcionales}</span></td>
+                        <td style="text-align: center;"><span class="tag-bad">${lote.danados}</span></td>
+                        <td style="text-align: center; color: #64748b;">${totalLote}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        function cerrarDetalles() {
+            document.getElementById("panelDetalles").style.display = "none";
+        }
+
+        // --- CÁLCULO DE MÉTRICAS GLOBALES ---
+        function calcularMetricasGlobales() {
+            let totalEspacios = datosEspacios.length;
+            let cupoTotal = 0;
+            let funcionalesTotal = 0;
+            let danadosTotal = 0;
+
+            datosEspacios.forEach(espacio => {
+                cupoTotal += espacio.cupo;
+                espacio.lotes.forEach(lote => {
+                    funcionalesTotal += lote.funcionales;
+                    danadosTotal += lote.danados;
+                });
+            });
+
+            document.getElementById("metTotalEspacios").innerText = totalEspacios;
+            document.getElementById("metCupoTotal").innerText = cupoTotal;
+            document.getElementById("metFuncionales").innerText = funcionalesTotal;
+            document.getElementById("metDanados").innerText = danadosTotal;
+
+            const indiceGlobal = cupoTotal > 0 ? (funcionalesTotal / cupoTotal).toFixed(2) : 0;
+            document.getElementById("metIndiceGlobal").innerText = indiceGlobal;
+
+            const tarjetaIndice = document.getElementById("tarjetaIndiceGlobal");
+            const mensajeGlobal = document.getElementById("metMensajeGlobal");
+            const textoIndice = document.getElementById("metIndiceGlobal");
+
+            if (indiceGlobal >= 1.0) {
+                tarjetaIndice.style.borderTopColor = "#10b981";
+                textoIndice.style.color = "#10b981";
+                mensajeGlobal.innerText = "ESTADO ÓPTIMO: El plantel tiene capacidad excedente o exacta para cubrir todo el cupo estudiantil.";
+            } else if (indiceGlobal >= 0.6) {
+                tarjetaIndice.style.borderTopColor = "#f59e0b";
+                textoIndice.style.color = "#f59e0b";
+                mensajeGlobal.innerText = "ESTADO PREVENTIVO: El plantel opera con recursos limitados. Requiere atención de mantenimiento a mediano plazo.";
+            } else {
+                tarjetaIndice.style.borderTopColor = "#ef4444";
+                textoIndice.style.color = "#ef4444";
+                mensajeGlobal.innerText = "ESTADO CRÍTICO: Déficit generalizado. La operación de las aulas está comprometida por falta de recursos.";
+            }
+        }
+
+        window.onload = cargarDatos;
+
+    </script>
+</body>
+</html>
